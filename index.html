@@ -234,11 +234,42 @@
     ];
 
     const STORAGE_KEY = "turnier_soundboard_github_v1";
+    const TARGET_VOLUME = 0.9;
+
     let teams = loadTeams();
     let audio = null;
     let currentId = null;
     let synthTimer = null;
+    let fadeTimer = null;
     let ctx = null;
+
+    function clearFade() {
+      if (fadeTimer) {
+        clearInterval(fadeTimer);
+        fadeTimer = null;
+      }
+    }
+
+    function fadeInAudio(targetAudio, targetVol = TARGET_VOLUME, durationMs = 250) {
+      clearFade();
+      targetAudio.volume = 0.01;
+      const steps = Math.max(1, Math.floor(durationMs / 25));
+      const stepInc = targetVol / steps;
+      let currentStep = 0;
+
+      fadeTimer = setInterval(() => {
+        currentStep++;
+        if (!audio || audio !== targetAudio) {
+          clearFade();
+          return;
+        }
+        targetAudio.volume = Math.min(targetVol, Number((currentStep * stepInc).toFixed(3)));
+        if (currentStep >= steps) {
+          targetAudio.volume = targetVol;
+          clearFade();
+        }
+      }, 25);
+    }
 
     function getAudioCtx() {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -314,12 +345,59 @@
       return `${Math.floor(s / 60)}:${s % 60 < 10 ? "0" : ""}${s % 60}`;
     }
 
-    function stopAll() {
-      if (audio) { audio.pause(); audio.currentTime = 0; audio = null; }
-      if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
+    function stopImmediate() {
+      clearFade();
+      if (audio) {
+        audio.pause();
+        audio.currentTime = 0;
+        audio = null;
+      }
+      if (synthTimer) {
+        clearInterval(synthTimer);
+        synthTimer = null;
+      }
       currentId = null;
-      document.getElementById("status").innerHTML = "Gestoppt.";
       render();
+    }
+
+    function stopAll(fadeMs = 600) {
+      if (synthTimer) {
+        clearInterval(synthTimer);
+        synthTimer = null;
+      }
+
+      if (!audio || audio.paused) {
+        stopImmediate();
+        document.getElementById("status").innerHTML = "Gestoppt.";
+        return;
+      }
+
+      const activeAudio = audio;
+      const startVol = activeAudio.volume;
+      const steps = Math.max(1, Math.floor(fadeMs / 30));
+      const stepDec = startVol / steps;
+      let currentStep = 0;
+
+      clearFade();
+      currentId = null;
+      render();
+      document.getElementById("status").innerHTML = "Blendet aus…";
+
+      fadeTimer = setInterval(() => {
+        currentStep++;
+        const nextVol = Math.max(0, Number((startVol - currentStep * stepDec).toFixed(3)));
+        activeAudio.volume = nextVol;
+
+        if (currentStep >= steps || nextVol <= 0) {
+          clearFade();
+          activeAudio.pause();
+          activeAudio.currentTime = 0;
+          if (audio === activeAudio) {
+            audio = null;
+          }
+          document.getElementById("status").innerHTML = "Gestoppt.";
+        }
+      }, 30);
     }
 
     function startSynth(team) {
@@ -350,7 +428,7 @@
       if (!team) return;
       if (currentId === id) { stopAll(); return; }
 
-      stopAll();
+      stopImmediate();
       currentId = id;
       render();
 
@@ -366,6 +444,7 @@
       const startPlay = () => {
         try { audio.currentTime = team.startSec; } catch (e) {}
         audio.play().then(() => {
+          fadeInAudio(audio);
           document.getElementById("status").innerHTML =
             `⚽ Läuft: <strong>${team.name}</strong> – ${team.song} (ab ${fmt(team.startSec)})`;
         }).catch(() => {
@@ -382,7 +461,7 @@
         document.getElementById("status").innerHTML =
           `⚠️ Datei „${team.audioUrl}“ nicht gefunden – Synth-Fallback aktiv.`;
       }, { once: true });
-      audio.onended = () => stopAll();
+      audio.onended = () => stopImmediate();
     }
 
     function render() {
