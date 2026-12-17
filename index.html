@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Torhymnen Soundboard</title>
+  <style>
+    :root {
+      --bg: #070d19;
+      --surface: #111b2e;
+      --surface-2: #182640;
+      --border: #273b61;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --green: #22c55e;
+      --green-dark: #14532d;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --blue: #38bdf8;
+    }
+
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(circle at 50% -10%, rgba(34, 197, 94, 0.18), transparent 55%),
+        var(--bg);
+      padding: 20px 16px 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .container { width: 100%; max-width: 960px; }
+
+    header {
+      background: linear-gradient(135deg, var(--surface-2), var(--surface));
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    h1 { margin: 0; font-size: 1.75rem; font-weight: 900; }
+    .subtitle { margin: 4px 0 0; color: var(--muted); font-size: 0.9rem; }
+
+    .btn {
+      border: none;
+      border-radius: 12px;
+      padding: 10px 16px;
+      font-weight: 700;
+      font-size: 0.92rem;
+      cursor: pointer;
+    }
+
+    .btn-stop { background: var(--red); color: #fff; }
+    .btn-edit { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    .btn-save { background: var(--green); color: #052e16; }
+
+    .status {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      margin-bottom: 18px;
+      font-size: 0.95rem;
+    }
+
+    .status strong { color: var(--green); }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--surface-2), var(--surface));
+      border: 2px solid var(--border);
+      border-radius: 18px;
+      padding: 20px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+      user-select: none;
+    }
+
+    .card:hover { transform: translateY(-2px); border-color: var(--green); }
+
+    .card.playing {
+      border-color: var(--green);
+      background: linear-gradient(180deg, #166534, var(--green-dark));
+      box-shadow: 0 0 24px rgba(34, 197, 94, 0.35);
+    }
+
+    .team { font-size: 1.35rem; font-weight: 900; margin-bottom: 6px; }
+    .song { color: #e2e8f0; margin-bottom: 12px; font-weight: 600; }
+
+    .meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      background: rgba(7, 13, 25, 0.75);
+      color: var(--green);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    .tag { font-size: 0.75rem; font-weight: 700; padding: 4px 8px; border-radius: 8px; }
+    .tag-mp3 { background: rgba(56, 189, 248, 0.16); color: var(--blue); }
+    .tag-synth { background: rgba(245, 158, 11, 0.16); color: var(--amber); }
+
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.82);
+      z-index: 200;
+      padding: 16px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 660px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 22px;
+    }
+
+    .row {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .row-grid { display: grid; grid-template-columns: 1fr 110px; gap: 10px; margin-top: 8px; }
+    label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #070d19;
+      color: var(--text);
+    }
+
+    .footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>⚽ Torhymnen Soundboard</h1>
+        <p class="subtitle">Team antippen für die Torhymne</p>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button class="btn btn-stop" onclick="stopAll()">⏹ Stopp</button>
+        <button class="btn btn-edit" onclick="openEditor()">⚙️ Links &amp; Startzeiten</button>
+      </div>
+    </header>
+
+    <div class="status" id="status">Bereit – klicke auf ein Team.</div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="modal-backdrop" id="modal">
+    <div class="modal">
+      <h2 style="margin-top:0;">MP3-Dateinamen / Links &amp; Startzeiten</h2>
+      <p style="color:var(--muted); font-size:0.88rem;">
+        Liegt die MP3 im selben GitHub-Ordner wie die <code>index.html</code>, reicht der exakte Dateiname (z. B. <code>Gold Digger.mp3</code>).
+      </p>
+      <div id="fields"></div>
+      <div class="footer">
+        <button class="btn btn-edit" onclick="closeEditor()">Abbrechen</button>
+        <button class="btn btn-save" onclick="saveEditor()">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Dateinamen ggf. exakt an deine Dateien im GitHub-Repository anpassen:
+    const DEFAULT_TEAMS = [
+      { id: "brainrot", name: "FC Brainrot", song: "Business Man / La Mano", startSec: 42, audioUrl: "La Mano 1.9 - BUSINESSMAN (Clip Officiel).mp3", freq: 220 },
+      { id: "germany", name: "FC Germany", song: "Kernkraft 400", startSec: 64, audioUrl: "Zombie Nation - Kernkraft 400.mp3", freq: 261.63 },
+      { id: "sunsq", name: "SunSq", song: "Fireball", startSec: 92, audioUrl: "Pitbull - Fireball ft. John Ryan.mp3", freq: 293.66 },
+      { id: "ajda", name: "AjDa", song: "Yerinde Dur", startSec: 80, audioUrl: "Sefo, Demet Akalın - Yerinde Dur (Official Video).mp3", freq: 329.63 },
+      { id: "juice", name: "FC Juice", song: "Mannequin / Pop Smoke", startSec: 78, audioUrl: "POP SMOKE - MANNEQUIN ft. Lil Tjay (Official Lyric Video).mp3", freq: 349.23 },
+      { id: "diggers", name: "Goal Diggers", song: "Gold Digger", startSec: 15, audioUrl: "Gold Digger.mp3", freq: 392.0 }
+    ];
+
+    const STORAGE_KEY = "turnier_soundboard_github_v1";
+    let teams = loadTeams();
+    let audio = null;
+    let currentId = null;
+    let synthTimer = null;
+    let ctx = null;
+
+    function resolveMediaSrc(rawUrl) {
+      const trimmed = (rawUrl || "").trim();
+      if (!trimmed) return "";
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return encodeURI(trimmed);
+    }
+
+    function loadTeams() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        if (Array.isArray(saved) && saved.length === DEFAULT_TEAMS.length) return saved;
+      } catch (e) {}
+      return DEFAULT_TEAMS.map(t => ({ ...t }));
+    }
+
+    function fmt(sec) {
+      const s = Math.max(0, Number(sec) || 0);
+      return `${Math.floor(s / 60)}:${s % 60 < 10 ? "0" : ""}${s % 60}`;
+    }
+
+    function stopAll() {
+      if (audio) { audio.pause(); audio.currentTime = 0; audio = null; }
+      if (synthTimer) { clearInterval(synthTimer); synthTimer = null; }
+      currentId = null;
+      document.getElementById("status").innerHTML = "Gestoppt.";
+      render();
+    }
+
+    function startSynth(team) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!ctx) ctx = new AC();
+      if (ctx.state === "suspended") ctx.resume();
+
+      const notes = [1, 1.25, 1.5, 1.66, 1.5, 2];
+      let i = 0;
+      const tick = () => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(team.freq * notes[i % notes.length], ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.22);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.23);
+        i++;
+      };
+      tick();
+      synthTimer = setInterval(tick, 250);
+    }
+
+    function toggleTeam(id) {
+      const team = teams.find(t => t.id === id);
+      if (!team) return;
+      if (currentId === id) { stopAll(); return; }
+
+      stopAll();
+      currentId = id;
+      render();
+
+      const src = resolveMediaSrc(team.audioUrl);
+      if (!src) {
+        startSynth(team);
+        document.getElementById("status").innerHTML =
+          `🔊 <strong>${team.name}</strong> – ${team.song} (ab ${fmt(team.startSec)}) · <em>Synth-Fallback</em>`;
+        return;
+      }
+
+      audio = new Audio(src);
+      const startPlay = () => {
+        try { audio.currentTime = team.startSec; } catch (e) {}
+        audio.play().then(() => {
+          document.getElementById("status").innerHTML =
+            `⚽ Läuft: <strong>${team.name}</strong> – ${team.song} (ab ${fmt(team.startSec)})`;
+        }).catch(() => {
+          startSynth(team);
+          document.getElementById("status").innerHTML =
+            `⚠️ Audio konnte nicht gestartet werden – Synth-Fallback für <strong>${team.name}</strong>.`;
+        });
+      };
+
+      if (audio.readyState >= 1) startPlay();
+      else audio.addEventListener("loadedmetadata", startPlay, { once: true });
+      audio.addEventListener("error", () => {
+        startSynth(team);
+        document.getElementById("status").innerHTML =
+          `⚠️ Datei „${team.audioUrl}“ nicht gefunden – Synth-Fallback aktiv.`;
+      }, { once: true });
+      audio.onended = () => stopAll();
+    }
+
+    function render() {
+      const grid = document.getElementById("grid");
+      grid.innerHTML = "";
+      teams.forEach(t => {
+        const playing = currentId === t.id;
+        const hasUrl = Boolean(t.audioUrl && t.audioUrl.trim());
+        const el = document.createElement("div");
+        el.className = `card ${playing ? "playing" : ""}`;
+        el.onclick = () => toggleTeam(t.id);
+        el.innerHTML = `
+          <div class="team">${t.name}</div>
+          <div class="song">${t.song}</div>
+          <div class="meta">
+            <span class="badge">⏱ Start ab ${fmt(t.startSec)}</span>
+            <span class="tag ${hasUrl ? "tag-mp3" : "tag-synth"}">${hasUrl ? "MP3 bereit" : "Synth-Fallback"}</span>
+          </div>
+        `;
+        grid.appendChild(el);
+      });
+    }
+
+    function openEditor() {
+      const box = document.getElementById("fields");
+      box.innerHTML = "";
+      teams.forEach((t, i) => {
+        box.innerHTML += `
+          <div class="row">
+            <strong>${t.name}</strong> – ${t.song}
+            <div class="row-grid">
+              <div>
+                <label>MP3-Dateiname oder Link</label>
+                <input id="u_${i}" value="${t.audioUrl || ""}" placeholder="z. B. Gold Digger.mp3" />
+              </div>
+              <div>
+                <label>Start (Sek.)</label>
+                <input id="s_${i}" type="number" min="0" value="${t.startSec}" />
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      document.getElementById("modal").classList.add("open");
+    }
+
+    function closeEditor() { document.getElementById("modal").classList.remove("open"); }
+
+    function saveEditor() {
+      teams = teams.map((t, i) => ({
+        ...t,
+        audioUrl: document.getElementById(`u_${i}`).value.trim(),
+        startSec: Math.max(0, parseInt(document.getElementById(`s_${i}`).value, 10) || 0)
+      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(teams));
+      closeEditor();
+      render();
+    }
+
+    render();
+  </script>
+</body>
+</html>
